@@ -1,0 +1,22 @@
+{
+  "name": "fit'amor",
+  "short_name": "fit'amor",
+  "description": "App de nutrição pós-bariátrica para a Sara",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FDF2F8",
+  "theme_color": "#F472B6",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/logo192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
