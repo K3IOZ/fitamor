@@ -1,4 +1,4 @@
-// Fallback quotes for when API is unavailable
+// Fallback quotes (used when API fails)
 const fallbackQuotes = [
   { text: 'The only way to do great work is to love what you do.', author: 'Steve Jobs' },
   { text: 'Believe you can and you\'re halfway there.', author: 'Theodore Roosevelt' },
@@ -27,7 +27,6 @@ const fallbackQuotes = [
   { text: 'To keep the body in good health is a duty... otherwise we shall not be able to keep our mind strong and clear.', author: 'Buddha' },
   { text: 'Happiness is the highest form of health.', author: 'Dalai Lama' },
   { text: 'To enjoy the glow of good health, you must exercise.', author: 'Jewish Proverb' },
-  { text: 'Food is the most primitive form of comfort.', author: 'Sheila Graham' },
   { text: 'Let food be thy medicine and medicine be thy food.', author: 'Hippocrates' },
   { text: 'An apple a day keeps the doctor away.', author: 'Proverb' },
   { text: 'Water is the driving force of all nature.', author: 'Leonardo da Vinci' },
@@ -39,79 +38,81 @@ const fallbackQuotes = [
   { text: 'Be kind to yourself. You\'re doing the best you can.', author: 'Unknown' },
   { text: 'Every day is a fresh start.', author: 'Unknown' },
   { text: 'You are stronger than you think.', author: 'Unknown' },
-  { text: 'Trust the process. Trust yourself.', author: 'Unknown' }
+  { text: 'Trust the process. Trust yourself.', author: 'Unknown' },
+  { text: 'A journey of a thousand miles begins with a single step.', author: 'Lao Tzu' },
+  { text: 'The best revenge is massive success.', author: 'Frank Sinatra' },
+  { text: 'People who are crazy enough to think they can change the world, are the ones who do.', author: 'Rob Siltanen' },
+  { text: 'The only impossible journey is the one you never begin.', author: 'Tony Robbins' },
+  { text: 'Your time is limited, don\'t waste it living someone else\'s life.', author: 'Steve Jobs' },
+  { text: 'The mind is everything. What you think you become.', author: 'Buddha' },
+  { text: 'Strive not to be a success, but rather to be of value.', author: 'Albert Einstein' },
+  { text: 'I have not failed. I\'ve just found 10,000 ways that won\'t work.', author: 'Thomas Edison' },
+  { text: 'The best time to plant a tree was 20 years ago. The second best time is now.', author: 'Chinese Proverb' },
+  { text: 'Your positive action combined with negative thinking produces equal outcome.', author: 'Destin Gabor' },
+  { text: 'Be the change that you wish to see in the world.', author: 'Mahatma Gandhi' },
+  { text: 'In the middle of difficulty lies opportunity.', author: 'Albert Einstein' },
+  { text: 'The wound is the place where the Light enters you.', author: 'Rumi' },
+  { text: 'Nothing is impossible, the word itself says "I\'m possible".', author: 'Audrey Hepburn' },
+  { text: 'It always seems impossible until it\'s done.', author: 'Nelson Mandela' },
+  { text: 'Don\'t be pushed around by the fears in your mind.', author: 'Unknown' },
+  { text: 'You are enough just as you are.', author: 'Unknown' }
 ];
 
-let cachedQuotes = null;
+let cachedQuote = null;
 let cacheDate = null;
 
-// Fetch quotes from API
-const fetchQuotes = async () => {
-  // Return cached quotes if already fetched today
-  const today = new Date().toDateString();
-  if (cachedQuotes && cacheDate === today && cachedQuotes.length > 0) {
-    return cachedQuotes;
-  }
-  
+// Fetch daily quote from ZenQuotes API (CORS enabled)
+const fetchDailyQuote = async () => {
   try {
-    const response = await fetch('https://type.fit/api/quotes', {
+    // Use ZenQuotes "today" API - same quote for everyone on the same day
+    const response = await fetch('https://zenquotes.io/api/today', {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' }
     });
     
     if (response.ok) {
       const data = await response.json();
-      // Filter out quotes without text
-      cachedQuotes = data.filter(q => q.text && q.text.length > 10);
-      cacheDate = today;
-      return cachedQuotes;
+      if (data && data[0]) {
+        return {
+          text: data[0].q,
+          author: data[0].a || 'Unknown'
+        };
+      }
     }
   } catch (error) {
-    console.log('Could not fetch quotes, using fallback');
+    console.log('ZenQuotes API failed, using fallback');
   }
   
-  cachedQuotes = fallbackQuotes;
-  cacheDate = today;
-  return cachedQuotes;
+  return null;
 };
 
-// Get a quote for a specific date (deterministic - same quote all day)
+// Get the daily quote - deterministic based on date
 export const getDailyQuote = async () => {
-  const quotes = await fetchQuotes();
-  const today = new Date();
+  const today = new Date().toDateString();
   
-  // Use date as seed for deterministic quote selection
-  // Combine year, month, day into a number
-  const dateNum = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+  // Return cached quote if same day
+  if (cachedQuote && cacheDate === today) {
+    return cachedQuote;
+  }
   
-  // Also cycle through different quotes for different times of day
-  const hourOfDay = today.getHours();
-  const timeOffset = hourOfDay; // Different quote if refreshed through the day (optional)
+  // Try API first
+  const apiQuote = await fetchDailyQuote();
   
-  // Use date-only seed for the main quote of the day
-  const index = dateNum % quotes.length;
+  if (apiQuote) {
+    cachedQuote = apiQuote;
+    cacheDate = today;
+    return cachedQuote;
+  }
   
-  const quote = quotes[index];
+  // Fallback: use date as seed for deterministic selection
+  const todayDate = new Date();
+  const dateNum = todayDate.getFullYear() * 10000 + 
+                  (todayDate.getMonth() + 1) * 100 + 
+                  todayDate.getDate();
   
-  return {
-    text: quote.text,
-    author: quote.author || 'Unknown'
-  };
-};
-
-// Get a fresh quote (different from daily one, changes each call)
-export const getFreshQuote = async () => {
-  const quotes = await fetchQuotes();
-  const now = new Date();
+  const index = dateNum % fallbackQuotes.length;
+  cachedQuote = fallbackQuotes[index];
+  cacheDate = today;
   
-  // Use timestamp for variety when refreshing
-  const seed = now.getTime();
-  const index = seed % quotes.length;
-  
-  const quote = quotes[index];
-  
-  return {
-    text: quote.text,
-    author: quote.author || 'Unknown'
-  };
+  return cachedQuote;
 };
